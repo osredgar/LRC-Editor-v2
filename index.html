@@ -7,7 +7,7 @@
   <style>
     :root {
       color-scheme: dark;
-      font-family: "Segoe UI", sans-serif;
+      font: 12pt "Segoe UI", sans-serif;
       background: #10131b;
       color: #eef1f8;
       accent-color: #9c87ff;
@@ -16,13 +16,25 @@
     * { box-sizing: border-box; }
 
     body {
-      max-width: 1000px;
+      width: min(1120px, 100%);
       margin: 0 auto;
-      padding: 32px 20px;
+      padding: 24px;
     }
 
-    h1 { margin: 0 0 8px; font-size: 1.8rem; }
+    h1 { margin: 0; font-size: 1.8rem; }
     p { color: #aab1c3; line-height: 1.5; }
+
+    .app-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    .app-intro { max-width: 760px; }
+    .app-intro p { margin: 8px 0 0; }
+    .language-picker { flex: 0 0 150px; }
 
     .panel {
       margin-top: 20px;
@@ -42,7 +54,7 @@
     .file-row { margin-bottom: 16px; }
     .file-picker { flex: 1 1 280px; }
     label { display: block; margin-bottom: 6px; color: #c4cada; }
-    input[type="file"], input[type="text"] {
+    input[type="file"], input[type="text"], select {
       width: 100%;
       padding: 10px;
       border: 1px solid #3a4355;
@@ -55,18 +67,22 @@
 
     .status-row {
       justify-content: space-between;
+      gap: 8px 16px;
       color: #b7bfd1;
       font-variant-numeric: tabular-nums;
     }
 
+    .status-group { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; min-width: 0; }
+    #trackName { overflow-wrap: anywhere; }
     #clock { color: #c9bcff; font-weight: 700; }
+    #saveIndicator { color: #aab1c3; font-size: .9rem; }
+    #saveIndicator.unsaved { color: #ffd27d; }
 
     .lyrics-editor {
-      font: 12pt "Lucida Console";
       display: block;
       width: 100%;
-      min-height: 320px;
-      max-height: 320px;
+      min-height: clamp(280px, 48vh, 560px);
+      max-height: 65vh;
       overflow-y: scroll;
       padding: 14px;
       border: 1px solid #3a4355;
@@ -74,7 +90,26 @@
       color: #eef1f8;
       background: #11151e;
       scroll-behavior: smooth;
-      scrollbar-width: 1px;
+      scrollbar-width: thin;
+    }
+
+    .empty-state {
+      display: grid;
+      min-height: 240px;
+      place-items: center;
+      padding: 24px;
+      color: #aab1c3;
+      text-align: center;
+    }
+
+    .empty-state[hidden] { display: none; }
+    .editor-instruction { margin: 0 0 8px; }
+    #lyrics { display: grid; gap: 2px; }
+    #lyrics:empty { display: none; }
+
+    .lyric-line:focus-within {
+      outline: 2px solid #9c87ff;
+      outline-offset: 1px;
     }
 
     .lyric-line {
@@ -86,15 +121,14 @@
       border-radius: 6px;
     }
 
-    /* .lyric-line.active { background: #292f3e; color: #9c87ff;} */
     .lyric-line.active { background: #c9bcfd; color: #212529; }
-    /* .lyric-line.active { background: #9c87ff; } */
 
     .line-text {
       flex: 1;
       min-width: 0;
       min-height: 30px;
       padding: 4px 2px;
+      font: inherit;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
       outline: none;
@@ -130,70 +164,255 @@
     button:hover { background: #353d50; }
     button.primary { border-color: #9c87ff; background: #715bd0; font-weight: 700; }
     button.primary:hover { background: #826ce2; }
+    button:focus-visible, input:focus-visible, select:focus-visible, .line-text:focus-visible {
+      outline: 2px solid #c9bcff;
+      outline-offset: 2px;
+    }
 
     .save-name { flex: 1 1 220px; }
+    .actions { display: grid; gap: 12px; margin-top: 14px; }
+    .edit-actions, .save-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
     #message { min-height: 1.5em; margin: 12px 0 0; color: #c9bcff; }
     #message.error { color: #ff9a9a; }
     .hint { margin-bottom: 0; font-size: .92rem; }
 
     @media (max-width: 600px) {
-      body { padding: 20px 12px; }
+      body { padding: 16px 12px; }
+      .app-header { flex-direction: column; gap: 12px; }
+      .language-picker { flex: 0 0 auto; width: 100%; }
       .panel { padding: 14px; }
-      .lyrics-editor { min-height: 300px; }
+      .lyrics-editor { min-height: 42vh; max-height: 58vh; padding: 10px; }
+      .edit-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .save-actions { display: grid; grid-template-columns: 1fr; }
+      .actions button { width: 100%; }
+      .save-name { grid-column: 1 / -1; min-height: 42px; }
+      #saveButton { grid-column: 1 / -1; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; }
     }
   </style>
 </head>
 <body>
-  <h1>Editor de letras LRC</h1>
-  <p>Carregue a música e a letra. Cada linha tem controles para reproduzir a partir do seu tempo ou marcar o tempo atual. As linhas de seção entre colchetes, como <code>[Refrão]</code>, podem ser removidas.</p>
+  <header class="app-header">
+    <div class="app-intro">
+      <h1 data-i18n="title">Editor de letras LRC</h1>
+      <p data-i18n="intro">Carregue a música e a letra. Cada linha tem controles para reproduzir a partir do seu tempo ou marcar o tempo atual. As linhas de seção entre colchetes, como [Refrão], podem ser removidas.</p>
+    </div>
+    <div class="language-picker">
+      <label for="languageSelect" data-i18n="languageLabel">Idioma / Language</label>
+      <select id="languageSelect" aria-label="Idioma / Language" data-i18n-aria-label="languageLabel">
+        <option value="pt-BR" data-i18n="portugueseLanguage">Português (Brasil)</option>
+        <option value="en" data-i18n="englishLanguage">English</option>
+      </select>
+    </div>
+  </header>
 
-  <section class="panel" aria-label="Arquivos e reprodução">
+  <section class="panel" aria-label="Arquivos e reprodução" data-i18n-aria-label="filesAndPlayback">
     <div class="file-row">
       <div class="file-picker">
-        <label for="audioFile">Música</label>
+        <label for="audioFile" data-i18n="audioLabel">Música</label>
         <input id="audioFile" type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.flac,.aac">
       </div>
       <div class="file-picker">
-        <label for="lyricsFile">Letra (.txt ou .lrc)</label>
+        <label for="lyricsFile" data-i18n="lyricsFileLabel">Letra (.txt ou .lrc)</label>
         <input id="lyricsFile" type="file" accept=".txt,.lrc,text/plain">
       </div>
     </div>
 
     <audio id="audio" controls preload="metadata"></audio>
     <div class="status-row">
-      <span id="trackName">Nenhuma música carregada</span>
-      <span id="clock">00:00.00</span>
+      <div class="status-group">
+        <span id="trackName" data-i18n="noTrack">Nenhuma música carregada</span>
+        <span id="saveIndicator" aria-live="polite">Alterações salvas</span>
+      </div>
+      <span id="clock">00:00.00 / 00:00.00</span>
     </div>
   </section>
 
-  <section class="panel" aria-label="Editor da letra">
-    <label>Letra — uma linha por verso. Clique no texto para editar e na linha para selecioná-la.</label>
-    <div id="lyrics" class="lyrics-editor" role="list" aria-label="Linhas da letra" rezisable="false"></div>
-    <div class="actions" style="margin-top: 14px">
-      <button id="markButton" class="primary" type="button" hidden>Marcar linha selecionada (Espaço)</button>
-      <button id="clearButton" type="button">Limpar tempos</button>
-      <button id="removeEmptyLinesButton" type="button">Remover linhas vazias</button>
-      <button id="removeBracketLinesButton" type="button">Remover linhas [texto]</button>
-      <input id="saveName" class="save-name" type="text" value="letra.lrc" aria-label="Nome do arquivo LRC">
-      <button id="saveButton" type="button">Salvar .lrc</button>
+  <section class="panel" aria-label="Editor da letra" data-i18n-aria-label="lyricsEditor">
+    <p id="editorInstruction" class="editor-instruction" data-i18n="editorLabel">Letra — uma linha por verso. Clique no texto para editar e na linha para selecioná-la.</p>
+    <div class="lyrics-editor">
+      <p id="emptyState" class="empty-state" role="status" data-i18n="emptyState">Carregue um arquivo de letra para começar.</p>
+      <div id="lyrics" role="list" aria-label="Linhas da letra" aria-describedby="editorInstruction" data-i18n-aria-label="lyricsList"></div>
+    </div>
+    <div class="actions">
+      <div class="edit-actions" role="group" aria-label="Ações de edição" data-i18n-aria-label="editingActions">
+        <button id="clearButton" type="button" data-i18n="clearTimes">Limpar tempos</button>
+        <button id="removeEmptyLinesButton" type="button" data-i18n="removeEmpty">Remover linhas vazias</button>
+        <button id="removeBracketLinesButton" type="button" data-i18n="removeBracket">Remover linhas [texto]</button>
+        <button id="insertNotesButton" type="button" aria-label="Inserir ♪♫ na linha selecionada" data-i18n-aria-label="insertNotes" data-i18n-title="insertNotes">♪♫</button>
+        <button id="undoButton" type="button" hidden data-i18n="undo">Desfazer</button>
+      </div>
+      <div class="save-actions" role="group" aria-label="Salvar e exportar" data-i18n-aria-label="saveActions">
+        <input id="saveName" class="save-name" type="text" value="letra.lrc" aria-label="Nome do arquivo LRC" data-i18n-aria-label="saveFilename">
+        <button id="saveButton" class="primary" type="button" data-i18n="saveLrc">Salvar .lrc</button>
+      </div>
     </div>
     <p id="message" role="status" aria-live="polite"></p>
-    <p class="hint">O timer registra o tempo atual sem pausar a música e seleciona a linha seguinte. O botão de reprodução de cada linha volta à sua marcação. Pressione Enter no texto para dividir a linha ou Backspace no início para juntá-la à anterior.</p>
+    <p class="hint" data-i18n="hint">O timer registra o tempo atual sem pausar a música e seleciona a linha seguinte. O botão de reprodução de cada linha volta à sua marcação. Pressione Enter no texto para dividir a linha ou Backspace no início para juntá-la à anterior. A seta para baixo marca a linha selecionada.</p>
   </section>
 
   <script>
+    const translations = {
+      "pt-BR": {
+        title: "Editor de letras LRC",
+        intro: "Carregue a música e a letra. Cada linha tem controles para reproduzir a partir do seu tempo ou marcar o tempo atual. As linhas de seção entre colchetes, como [Refrão], podem ser removidas.",
+        languageLabel: "Idioma / Language",
+        portugueseLanguage: "Português (Brasil)",
+        englishLanguage: "Inglês",
+        filesAndPlayback: "Arquivos e reprodução",
+        editingActions: "Ações de edição",
+        saveActions: "Salvar e exportar",
+        audioLabel: "Música",
+        lyricsFileLabel: "Letra (.txt ou .lrc)",
+        noTrack: "Nenhuma música carregada",
+        saved: "Alterações salvas",
+        unsaved: "Alterações não salvas",
+        lyricsEditor: "Editor da letra",
+        lyricsList: "Linhas da letra",
+        editorLabel: "Letra — uma linha por verso. Clique no texto para editar e na linha para selecioná-la.",
+        emptyState: "Carregue um arquivo de letra para começar.",
+        clearTimes: "Limpar tempos",
+        removeEmpty: "Remover linhas vazias",
+        removeBracket: "Remover linhas [texto]",
+        insertNotes: "Inserir ♪♫ na linha selecionada",
+        notesInserted: "♪♫ inserido na linha selecionada.",
+        undo: "Desfazer",
+        undoDone: "Última ação desfeita.",
+        saveFilename: "Nome do arquivo LRC",
+        saveLrc: "Salvar .lrc",
+        defaultFilename: "letra.lrc",
+        lrcDescription: "Arquivo de letras LRC",
+        hint: "O timer registra o tempo atual sem pausar a música e seleciona a linha seguinte. O botão de reprodução de cada linha volta à sua marcação. Pressione Enter no texto para dividir a linha ou Backspace no início para juntá-la à anterior. A seta para baixo marca a linha selecionada.",
+        playLine: "Reproduzir a partir da marcação da linha {index}",
+        timerLine: "Marcar o tempo da linha {index}",
+        deleteLine: "Excluir a linha {index}",
+        needLyrics: "Carregue ou digite a letra antes de marcar uma linha.",
+        emptyLine: "A linha selecionada está vazia.",
+        lineDeletedEmpty: "Linha excluída. Carregue um arquivo de letra para continuar.",
+        lineDeleted: "Linha excluída.",
+        timestampRegisteredNext: "Tempo {timestamp} registrado. Próxima linha pronta.",
+        timestampRegisteredLast: "Tempo {timestamp} registrado na última linha.",
+        needAudio: "Carregue uma música antes de reproduzir uma linha.",
+        noTimestamp: "Esta linha ainda não tem uma marcação de tempo.",
+        playbackStarted: "Reprodução iniciada em {time}.",
+        playbackFailed: "Não foi possível iniciar a reprodução: {error}",
+        trackLoaded: "Música carregada: {name}",
+        lyricsLoaded: "Letra carregada: {name}",
+        lyricsReadFailed: "Não foi possível abrir a letra: {error}",
+        audioDecodeFailed: "O navegador não conseguiu decodificar o áudio. Tente um navegador com o codec necessário ou converta a música para MP3/WAV.",
+        timesRemoved: "{count} marcação(ões) de tempo removida(s).",
+        noTimes: "Nenhuma marcação de tempo encontrada.",
+        emptyLinesRemoved: "{count} linha(s) vazia(s) removida(s).",
+        noEmptyLines: "Nenhuma linha vazia encontrada.",
+        bracketLinesRemoved: "{count} linha(s) com texto entre colchetes removida(s).",
+        noBracketLines: "Nenhuma linha com texto entre colchetes encontrada.",
+        fileSaved: "Arquivo salvo: {name}",
+        saveFailed: "Não foi possível salvar o arquivo: {error}",
+        downloadStarted: "Download iniciado: {name}",
+        replaceLyricsPrompt: "A letra atual tem alterações não salvas. Carregar outra letra substituirá esse trabalho. Deseja continuar?",
+        replaceAudioPrompt: "A letra atual tem alterações não salvas. Trocar a música manterá a letra, mas poderá desassociá-la da faixa atual. Deseja continuar?",
+        recoverPrompt: "Encontramos uma letra não salva da sessão anterior. Deseja restaurá-la?",
+        recoveryRestored: "Rascunho recuperado. Salve o arquivo para manter as alterações.",
+        recoveryStorageFailed: "Não foi possível guardar o rascunho para recuperação: {error}",
+        recoveryReadFailed: "Não foi possível ler o rascunho salvo: {error}",
+        recoveryClearFailed: "O arquivo foi salvo, mas não foi possível remover o rascunho recuperável: {error}",
+        languagePreferenceFailed: "Não foi possível salvar a preferência de idioma: {error}",
+        invalidRecovery: "O rascunho salvo está em um formato inválido.",
+        lineTextLabel: "Texto da linha {index}"
+      },
+      en: {
+        title: "LRC Lyrics Editor",
+        intro: "Load a song and its lyrics. Each line has controls to play from its timestamp or mark the current time. Section labels in brackets, such as [Chorus], can be removed.",
+        languageLabel: "Language / Idioma",
+        portugueseLanguage: "Portuguese (Brazil)",
+        englishLanguage: "English",
+        filesAndPlayback: "Files and playback",
+        editingActions: "Editing actions",
+        saveActions: "Save and export",
+        audioLabel: "Song",
+        lyricsFileLabel: "Lyrics (.txt or .lrc)",
+        noTrack: "No song loaded",
+        saved: "All changes saved",
+        unsaved: "Unsaved changes",
+        lyricsEditor: "Lyrics editor",
+        lyricsList: "Lyrics lines",
+        editorLabel: "Lyrics — one line per verse. Click the text to edit and the line to select it.",
+        emptyState: "Load a lyrics file to get started.",
+        clearTimes: "Clear timestamps",
+        removeEmpty: "Remove empty lines",
+        removeBracket: "Remove [text] lines",
+        insertNotes: "Insert ♪♫ into the selected line",
+        notesInserted: "♪♫ inserted into the selected line.",
+        undo: "Undo",
+        undoDone: "Last action undone.",
+        saveFilename: "LRC filename",
+        saveLrc: "Save .lrc",
+        defaultFilename: "lyrics.lrc",
+        lrcDescription: "LRC lyrics file",
+        hint: "The timer records the current time without pausing playback and selects the next line. Each line's play button returns to its timestamp. Press Enter in the text to split a line, or Backspace at the beginning to join it to the previous line. Down Arrow marks the selected line.",
+        playLine: "Play from line {index} timestamp",
+        timerLine: "Mark timestamp for line {index}",
+        deleteLine: "Delete line {index}",
+        needLyrics: "Load or enter lyrics before marking a line.",
+        emptyLine: "The selected line is empty.",
+        lineDeletedEmpty: "Line deleted. Load a lyrics file to continue.",
+        lineDeleted: "Line deleted.",
+        timestampRegisteredNext: "Timestamp {timestamp} added. The next line is ready.",
+        timestampRegisteredLast: "Timestamp {timestamp} added to the last line.",
+        needAudio: "Load a song before playing a line.",
+        noTimestamp: "This line does not have a timestamp yet.",
+        playbackStarted: "Playback started at {time}.",
+        playbackFailed: "Could not start playback: {error}",
+        trackLoaded: "Song loaded: {name}",
+        lyricsLoaded: "Lyrics loaded: {name}",
+        lyricsReadFailed: "Could not open the lyrics: {error}",
+        audioDecodeFailed: "The browser could not decode this audio. Try a browser with the required codec or convert the song to MP3/WAV.",
+        timesRemoved: "Removed {count} timestamp(s).",
+        noTimes: "No timestamps found.",
+        emptyLinesRemoved: "Removed {count} empty line(s).",
+        noEmptyLines: "No empty lines found.",
+        bracketLinesRemoved: "Removed {count} line(s) containing bracketed text.",
+        noBracketLines: "No lines containing bracketed text found.",
+        fileSaved: "File saved: {name}",
+        saveFailed: "Could not save the file: {error}",
+        downloadStarted: "Download started: {name}",
+        replaceLyricsPrompt: "The current lyrics have unsaved changes. Loading another lyrics file will replace this work. Continue?",
+        replaceAudioPrompt: "The current lyrics have unsaved changes. Changing the song will keep the lyrics but may disassociate them from this track. Continue?",
+        recoverPrompt: "Unsaved lyrics from your previous session were found. Restore them?",
+        recoveryRestored: "Draft restored. Save the file to keep your changes.",
+        recoveryStorageFailed: "Could not store a recovery draft: {error}",
+        recoveryReadFailed: "Could not read the saved draft: {error}",
+        recoveryClearFailed: "The file was saved, but its recovery draft could not be removed: {error}",
+        languagePreferenceFailed: "Could not save the language preference: {error}",
+        invalidRecovery: "The saved draft has an invalid format.",
+        lineTextLabel: "Line {index} text"
+      }
+    };
+
     const audio = document.getElementById("audio");
     const audioFile = document.getElementById("audioFile");
     const lyricsFile = document.getElementById("lyricsFile");
     const editor = document.getElementById("lyrics");
+    const emptyState = document.getElementById("emptyState");
     const clock = document.getElementById("clock");
     const trackName = document.getElementById("trackName");
     const saveName = document.getElementById("saveName");
     const message = document.getElementById("message");
+    const saveIndicator = document.getElementById("saveIndicator");
+    const languageSelect = document.getElementById("languageSelect");
+    const undoButton = document.getElementById("undoButton");
     const timestampPrefix = /^(?:\[\d+:\d{2}(?:\.\d{1,3})?\])+\s*/;
     const timestampAtStart = /^\[(\d+):(\d{2})(?:\.(\d{1,3}))?\]/;
+    const recoveryKey = "lrc-editor-unsaved-draft";
+    const languageKey = "lrc-editor-language";
     let audioUrl = null;
     let activeLine = 0;
+    let hasUnsavedChanges = false;
+    let undoSnapshot = null;
+    let currentLanguage = "pt-BR";
 
     function getLineRows() {
       return [...editor.querySelectorAll(".lyric-line")];
@@ -201,6 +420,140 @@
 
     function getLines() {
       return getLineRows().map((row) => row.querySelector(".line-text").textContent);
+    }
+
+    function t(key, params = {}) {
+      return translations[currentLanguage][key].replace(/\{(\w+)\}/g, (match, name) =>
+        params[name] === undefined ? match : params[name]
+      );
+    }
+
+    function updateLineAccessibility() {
+      getLineRows().forEach((row, index) => {
+        const lineNumber = index + 1;
+        const text = row.querySelector(".line-text");
+        const playButton = row.querySelector('[data-action="play"]');
+        const timerButton = row.querySelector('[data-action="timer"]');
+        const deleteButton = row.querySelector('[data-action="delete"]');
+        text.setAttribute("aria-label", t("lineTextLabel", { index: lineNumber }));
+        playButton.title = t("playLine", { index: lineNumber });
+        playButton.setAttribute("aria-label", playButton.title);
+        timerButton.title = t("timerLine", { index: lineNumber });
+        timerButton.setAttribute("aria-label", timerButton.title);
+        deleteButton.title = t("deleteLine", { index: lineNumber });
+        deleteButton.setAttribute("aria-label", deleteButton.title);
+      });
+    }
+
+    function updateSaveIndicator() {
+      saveIndicator.textContent = t(hasUnsavedChanges ? "unsaved" : "saved");
+      saveIndicator.classList.toggle("unsaved", hasUnsavedChanges);
+    }
+
+    function setLanguage(language) {
+      if (!translations[language]) return;
+      const previousDefault = currentLanguage === "en" ? "lyrics.lrc" : "letra.lrc";
+      currentLanguage = language;
+      if (saveName.value === previousDefault) saveName.value = t("defaultFilename");
+      document.documentElement.lang = language;
+      document.title = t("title");
+      document.querySelectorAll("[data-i18n]").forEach((element) => {
+        element.textContent = t(element.dataset.i18n);
+      });
+      document.querySelectorAll("[data-i18n-aria-label]").forEach((element) => {
+        element.setAttribute("aria-label", t(element.dataset.i18nAriaLabel));
+      });
+      document.querySelectorAll("[data-i18n-title]").forEach((element) => {
+        element.title = t(element.dataset.i18nTitle);
+      });
+      languageSelect.value = language;
+      updateSaveIndicator();
+      updateLineAccessibility();
+      try {
+        localStorage.setItem(languageKey, language);
+      } catch (error) {
+        showMessage(t("languagePreferenceFailed", { error: error.message }), true);
+      }
+    }
+
+    function persistRecoveryDraft() {
+      try {
+        localStorage.setItem(recoveryKey, JSON.stringify({
+          lines: getLines(),
+          saveName: saveName.value
+        }));
+      } catch (error) {
+        showMessage(t("recoveryStorageFailed", { error: error.message }), true);
+      }
+    }
+
+    function markDirty() {
+      hasUnsavedChanges = true;
+      updateSaveIndicator();
+      persistRecoveryDraft();
+    }
+
+    function markSaved() {
+      hasUnsavedChanges = false;
+      updateSaveIndicator();
+      try {
+        localStorage.removeItem(recoveryKey);
+        return true;
+      } catch (error) {
+        showMessage(t("recoveryClearFailed", { error: error.message }), true);
+        return false;
+      }
+    }
+
+    function allowReplacingUnsavedWork(fileType) {
+      const prompt = fileType === "lyrics" ? "replaceLyricsPrompt" : "replaceAudioPrompt";
+      return !hasUnsavedChanges || window.confirm(t(prompt));
+    }
+
+    function restoreRecoveryDraft() {
+      let serialized;
+      try {
+        serialized = localStorage.getItem(recoveryKey);
+      } catch (error) {
+        showMessage(t("recoveryReadFailed", { error: error.message }), true);
+        return;
+      }
+      if (!serialized) return;
+
+      let draft;
+      try {
+        draft = JSON.parse(serialized);
+        if (!Array.isArray(draft.lines) || !draft.lines.every((line) => typeof line === "string")) {
+          throw new Error(t("invalidRecovery"));
+        }
+      } catch (error) {
+        showMessage(t("recoveryReadFailed", { error: error.message }), true);
+        return;
+      }
+
+      if (window.confirm(t("recoverPrompt"))) {
+        renderLines(draft.lines);
+        saveName.value = typeof draft.saveName === "string" ? draft.saveName : "letra.lrc";
+        hasUnsavedChanges = true;
+        updateSaveIndicator();
+        showMessage(t("recoveryRestored"));
+      } else {
+        try {
+          localStorage.removeItem(recoveryKey);
+        } catch (error) {
+          showMessage(t("recoveryClearFailed", { error: error.message }), true);
+        }
+      }
+    }
+
+    function setUndoSnapshot() {
+      undoSnapshot = { lines: getLines(), activeLine };
+      undoButton.hidden = false;
+    }
+
+    function clearUndoSnapshot() {
+      undoSnapshot = null;
+      undoButton.hidden = true;
     }
 
     function setActiveLine(index, focus = false) {
@@ -250,8 +603,39 @@
       return range.toString().length;
     }
 
+    function insertNotes() {
+      const rows = getLineRows();
+      if (!rows.length) {
+        showMessage(t("needLyrics"), true);
+        return;
+      }
+
+      const lineText = rows[activeLine].querySelector(".line-text");
+      const line = lineText.textContent;
+      let start = line.length;
+      let end = start;
+      const selection = window.getSelection();
+      if (selection?.rangeCount) {
+        const range = selection.getRangeAt(0);
+        if (lineText.contains(range.startContainer) && lineText.contains(range.endContainer)) {
+          start = getTextOffset(lineText, range.startContainer, range.startOffset);
+          end = getTextOffset(lineText, range.endContainer, range.endOffset);
+        }
+      }
+
+      setUndoSnapshot();
+      lineText.textContent = `${line.slice(0, start)}♪♫${line.slice(end)}`;
+      markDirty();
+      setActiveLine(activeLine);
+      lineText.scrollIntoView({ block: "nearest" });
+      lineText.focus();
+      placeCaret(lineText, start + 2);
+      showMessage(t("notesInserted"));
+    }
+
     function renderLines(lines, selectedIndex = 0) {
       editor.replaceChildren();
+      emptyState.hidden = lines.length > 0;
       lines.forEach((line, index) => {
         const row = document.createElement("p");
         row.className = "lyric-line";
@@ -261,7 +645,6 @@
         text.className = "line-text";
         text.contentEditable = "plaintext-only";
         text.spellcheck = false;
-        text.setAttribute("aria-label", `Texto da linha ${index + 1}`);
         text.textContent = line;
 
         const playButton = document.createElement("button");
@@ -269,44 +652,43 @@
         playButton.type = "button";
         playButton.dataset.action = "play";
         playButton.textContent = "▶";
-        playButton.title = `Reproduzir a partir da marcação da linha ${index + 1}`;
-        playButton.setAttribute("aria-label", `Reproduzir a partir da marcação da linha ${index + 1}`);
 
         const timerButton = document.createElement("button");
         timerButton.className = "line-button";
         timerButton.type = "button";
         timerButton.dataset.action = "timer";
         timerButton.textContent = "⏱";
-        timerButton.title = `Marcar o tempo da linha ${index + 1}`;
-        timerButton.setAttribute("aria-label", `Marcar o tempo da linha ${index + 1}`);
 
         const deleteButton = document.createElement("button");
         deleteButton.className = "line-button delete-line";
         deleteButton.type = "button";
         deleteButton.dataset.action = "delete";
         deleteButton.textContent = "✕";
-        deleteButton.title = `Excluir a linha ${index + 1}`;
-        deleteButton.setAttribute("aria-label", `Excluir a linha ${index + 1}`);
 
         row.append(text, playButton, timerButton, deleteButton);
         editor.append(row);
       });
+      updateLineAccessibility();
       setActiveLine(selectedIndex);
     }
 
     function deleteLine(index) {
       const lines = getLines();
       if (lines.length <= 1) {
-        renderLines([""], 0);
-        showMessage("Linha excluída. O editor manteve uma linha vazia para continuar.");
+        setUndoSnapshot();
+        renderLines([], 0);
+        markDirty();
+        showMessage(t("lineDeletedEmpty"));
         return;
       }
 
+      setUndoSnapshot();
       lines.splice(index, 1);
       const nextIndex = Math.min(index, lines.length - 1);
       renderLines(lines, nextIndex);
+      markDirty();
       setActiveLine(nextIndex, true);
-      showMessage("Linha excluída.");
+      showMessage(t("lineDeleted"));
     }
 
     function showMessage(text, isError = false) {
@@ -334,35 +716,37 @@
     function markLine(index) {
       const rows = getLineRows();
       if (!rows.length) {
-        showMessage("Carregue ou digite a letra antes de marcar uma linha.", true);
+        showMessage(t("needLyrics"), true);
         return;
       }
 
       const lineText = rows[index].querySelector(".line-text");
       const line = lineText.textContent;
       if (!line.trim()) {
-        showMessage("A linha selecionada está vazia.", true);
+        showMessage(t("emptyLine"), true);
         return;
       }
 
+      setUndoSnapshot();
       const timestamp = makeTimestamp(audio.currentTime);
       lineText.textContent = `${timestamp}${line.replace(timestampPrefix, "")}`;
+      markDirty();
       setActiveLine(Math.min(index + 1, rows.length - 1), true);
       showMessage(index < rows.length - 1
-        ? `Tempo ${timestamp} registrado. Próxima linha pronta.`
-        : `Tempo ${timestamp} registrado na última linha.`);
+        ? t("timestampRegisteredNext", { timestamp })
+        : t("timestampRegisteredLast", { timestamp }));
     }
 
     async function playLine(index) {
       if (!audio.src) {
-        showMessage("Carregue uma música antes de reproduzir uma linha.", true);
+        showMessage(t("needAudio"), true);
         return;
       }
 
       const line = getLineRows()[index]?.querySelector(".line-text").textContent ?? "";
       const match = line.match(timestampAtStart);
       if (!match) {
-        showMessage("Esta linha ainda não tem uma marcação de tempo.", true);
+        showMessage(t("noTimestamp"), true);
         return;
       }
 
@@ -371,11 +755,21 @@
       setActiveLine(index);
       try {
         await audio.play();
-        showMessage(`Reprodução iniciada em ${formatClock(audio.currentTime)}.`);
+        showMessage(t("playbackStarted", { time: formatClock(audio.currentTime) }));
       } catch (error) {
-        showMessage(`Não foi possível iniciar a reprodução: ${error.message}`, true);
+        showMessage(t("playbackFailed", { error: error.message }), true);
       }
     }
+
+    languageSelect.addEventListener("change", () => setLanguage(languageSelect.value));
+
+    audioFile.addEventListener("click", (event) => {
+      if (!allowReplacingUnsavedWork("audio")) event.preventDefault();
+    });
+
+    lyricsFile.addEventListener("click", (event) => {
+      if (!allowReplacingUnsavedWork("lyrics")) event.preventDefault();
+    });
 
     audioFile.addEventListener("change", () => {
       const file = audioFile.files[0];
@@ -385,18 +779,20 @@
       audio.src = audioUrl;
       audio.load();
       trackName.textContent = file.name;
-      showMessage(`Música carregada: ${file.name}`);
+      showMessage(t("trackLoaded", { name: file.name }));
     });
 
     lyricsFile.addEventListener("change", async () => {
       const file = lyricsFile.files[0];
       if (!file) return;
       try {
-        renderLines((await file.text()).split(/\r\n|\r|\n/));
+        const content = await file.text();
+        renderLines(content ? content.split(/\r\n|\r|\n/) : []);
         saveName.value = `${file.name.replace(/\.[^.]+$/, "")}.lrc`;
-        showMessage(`Letra carregada: ${file.name}`);
+        clearUndoSnapshot();
+        if (markSaved()) showMessage(t("lyricsLoaded", { name: file.name }));
       } catch (error) {
-        showMessage(`Não foi possível abrir a letra: ${error.message}`, true);
+        showMessage(t("lyricsReadFailed", { error: error.message }), true);
       }
     });
 
@@ -408,7 +804,7 @@
       clock.textContent = `${formatClock(audio.currentTime)} / ${formatClock(audio.duration)}`;
     });
     audio.addEventListener("error", () => {
-      showMessage("O navegador não conseguiu decodificar o áudio. Tente um navegador com o codec necessário ou converta a música para MP3/WAV.", true);
+      showMessage(t("audioDecodeFailed"), true);
     });
 
     editor.addEventListener("click", (event) => {
@@ -436,6 +832,8 @@
         event.target.textContent = event.target.textContent.replace(/[\r\n]+/g, " ");
       }
       setActiveLine(index);
+      clearUndoSnapshot();
+      markDirty();
     });
 
     editor.addEventListener("keydown", (event) => {
@@ -461,6 +859,7 @@
           line.slice(end),
           ...lines.slice(index + 1)
         ], index + 1);
+        markDirty();
         setActiveLine(index + 1, true);
         return;
       }
@@ -473,33 +872,41 @@
         previousLine + lines[index],
         ...lines.slice(index + 1)
       ], index - 1);
+      markDirty();
       const previousText = getLineRows()[index - 1].querySelector(".line-text");
       setActiveLine(index - 1, true);
       placeCaret(previousText, previousLine.length);
     });
 
-    document.getElementById("markButton").addEventListener("click", () => markLine(activeLine));
+    saveName.addEventListener("input", () => {
+      if (hasUnsavedChanges) persistRecoveryDraft();
+    });
 
     document.getElementById("clearButton").addEventListener("click", () => {
       const lines = getLines();
       let cleared = 0;
-      renderLines(lines.map((line) => line.replace(timestampPrefix, () => {
+      const updatedLines = lines.map((line) => line.replace(timestampPrefix, () => {
         cleared += 1;
         return "";
-      })), activeLine);
-      showMessage(cleared
-        ? `${cleared} marcação(ões) de tempo removida(s).`
-        : "Nenhuma marcação de tempo encontrada.");
+      }));
+      if (cleared) {
+        setUndoSnapshot();
+        renderLines(updatedLines, activeLine);
+        markDirty();
+      }
+      showMessage(cleared ? t("timesRemoved", { count: cleared }) : t("noTimes"));
     });
 
     document.getElementById("removeEmptyLinesButton").addEventListener("click", () => {
       const lines = getLines();
       const keptLines = lines.filter((line) => line.trim() !== "");
       const removed = lines.length - keptLines.length;
-      renderLines(keptLines.length ? keptLines : [""]);
-      showMessage(removed
-        ? `${removed} linha(s) vazia(s) removida(s).`
-        : "Nenhuma linha vazia encontrada.");
+      if (removed) {
+        setUndoSnapshot();
+        renderLines(keptLines);
+        markDirty();
+      }
+      showMessage(removed ? t("emptyLinesRemoved", { count: removed }) : t("noEmptyLines"));
     });
 
     document.getElementById("removeBracketLinesButton").addEventListener("click", () => {
@@ -512,11 +919,24 @@
         if (hasBracketedText) removed += 1;
         return !hasBracketedText;
       });
-      renderLines(keptLines);
-      showMessage(removed
-        ? `${removed} linha(s) com texto entre colchetes removida(s).`
-        : "Nenhuma linha com texto entre colchetes encontrada.");
+      if (removed) {
+        setUndoSnapshot();
+        renderLines(keptLines);
+        markDirty();
+      }
+      showMessage(removed ? t("bracketLinesRemoved", { count: removed }) : t("noBracketLines"));
     });
+
+    undoButton.addEventListener("click", () => {
+      if (!undoSnapshot) return;
+      const snapshot = undoSnapshot;
+      clearUndoSnapshot();
+      renderLines(snapshot.lines, snapshot.activeLine);
+      markDirty();
+      showMessage(t("undoDone"));
+    });
+
+    document.getElementById("insertNotesButton").addEventListener("click", insertNotes);
 
     document.getElementById("saveButton").addEventListener("click", async () => {
       let filename = saveName.value.trim() || "letra.lrc";
@@ -527,16 +947,16 @@
         try {
           const handle = await window.showSaveFilePicker({
             suggestedName: filename,
-            types: [{ description: "Arquivo de letras LRC", accept: { "text/plain": [".lrc"] } }]
+            types: [{ description: t("lrcDescription"), accept: { "text/plain": [".lrc"] } }]
           });
           const writable = await handle.createWritable();
           await writable.write(getLines().join("\n"));
           await writable.close();
-          showMessage(`Arquivo salvo: ${handle.name}`);
+          if (markSaved()) showMessage(t("fileSaved", { name: handle.name }));
           return;
         } catch (error) {
           if (error.name === "AbortError") return;
-          showMessage(`Não foi possível salvar o arquivo: ${error.message}`, true);
+          showMessage(t("saveFailed", { error: error.message }), true);
           return;
         }
       }
@@ -547,30 +967,31 @@
       link.download = filename;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showMessage(`Download iniciado: ${filename}`);
+      if (markSaved()) showMessage(t("downloadStarted", { name: filename }));
     });
 
     document.addEventListener("keydown", (event) => {
-      // console.log(event.code)
-      // console.log(event.target)
-      // if (event.code !== "Enter" || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
-      // const target = event.target;
-      if (event.target.className == "line-text" && event.code == "ArrowDown") {
-        markLine(activeLine);
-      } else {
-        return;
-      }
-      
-      // if (target.isContentEditable
-      //     || target instanceof HTMLButtonElement
-      //     || target instanceof HTMLInputElement
-      //     || target instanceof HTMLSelectElement
-      //     || target instanceof HTMLAnchorElement) return;
+      if (event.code !== "ArrowDown" || !(event.target instanceof HTMLElement)
+        || !event.target.matches(".line-text")) return;
       event.preventDefault();
-      
+      markLine(activeLine);
     });
 
-    renderLines([""]);
+    try {
+      const savedLanguage = localStorage.getItem(languageKey);
+      setLanguage(translations[savedLanguage] ? savedLanguage : "pt-BR");
+    } catch (error) {
+      setLanguage("pt-BR");
+      showMessage(t("languagePreferenceFailed", { error: error.message }), true);
+    }
+    renderLines([]);
+    restoreRecoveryDraft();
+
+    window.addEventListener("beforeunload", (event) => {
+      if (!hasUnsavedChanges) return;
+      event.preventDefault();
+      event.returnValue = "";
+    });
   </script>
 </body>
 </html>
