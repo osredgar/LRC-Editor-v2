@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Editor de letras LRC</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <style>
     :root {
       color-scheme: dark;
       font: 12pt "Segoe UI", sans-serif;
-      background: #10131b;
-      color: #eef1f8;
-      accent-color: #9c87ff;
+      background: #212529;
+      color: #f8f9fa;
+      accent-color: #1db954;
     }
 
     * { box-sizing: border-box; }
@@ -34,7 +35,7 @@
     }
 
     h1 { margin: 0; font-size: 1.8rem; }
-    p { color: #aab1c3; line-height: 1.5; }
+    p { color: #adb5bd; line-height: 1.5; }
 
     .app-header {
       display: flex;
@@ -52,9 +53,9 @@
       min-width: 0;
       margin: 0;
       padding: 14px;
-      border: 1px solid #303747;
+      border: 1px solid #495057;
       border-radius: 12px;
-      background: #191e2a;
+      background: #2b3035;
     }
 
     body > .panel:first-of-type { flex: 0 0 auto; }
@@ -75,14 +76,50 @@
 
     .file-row { margin-bottom: 16px; }
     .file-picker { flex: 1 1 280px; }
-    label { display: block; margin-bottom: 6px; color: #c4cada; }
+    label { display: block; margin-bottom: 6px; color: #dee2e6; }
+    .file-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .file-button {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      min-height: 40px;
+      margin: 0;
+      padding: 9px 14px;
+      border: 1px solid #1db954;
+      border-radius: 7px;
+      color: #212529;
+      background: #1db954;
+      font: inherit;
+      cursor: pointer;
+    }
+    .file-button:hover { border-color: #1ed760; background: #1ed760; }
+    .file-name {
+      max-width: 62%;
+      overflow: hidden;
+      color: #212529;
+      font-size: .88rem;
+      font-weight: 400;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     input[type="file"], input[type="text"], select {
       width: 100%;
       padding: 10px;
-      border: 1px solid #3a4355;
+      border: 1px solid #495057;
       border-radius: 7px;
-      color: #eef1f8;
-      background: #11151e;
+      color: #f8f9fa;
+      background: #181b1e;
     }
 
     audio { display: block; width: 100%; margin: 10px 0 8px; }
@@ -90,14 +127,14 @@
     .status-row {
       justify-content: space-between;
       gap: 8px 16px;
-      color: #b7bfd1;
+      color: #adb5bd;
       font-variant-numeric: tabular-nums;
     }
 
     .status-group { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; min-width: 0; }
     #trackName { overflow-wrap: anywhere; }
-    #clock { color: #c9bcff; font-weight: 700; }
-    #saveIndicator { color: #aab1c3; font-size: .9rem; }
+    #clock { color: #1ed760; font-weight: 700; }
+    #saveIndicator { color: #adb5bd; font-size: .9rem; }
     #saveIndicator.unsaved { color: #ffd27d; }
 
     .lyrics-editor {
@@ -107,10 +144,10 @@
       min-height: 0;
       overflow-y: auto;
       padding: 10px;
-      border: 1px solid #3a4355;
+      border: 1px solid #495057;
       border-radius: 8px;
-      color: #eef1f8;
-      background: #11151e;
+      color: #f8f9fa;
+      background: #181b1e;
       scroll-behavior: smooth;
       scrollbar-width: thin;
     }
@@ -121,7 +158,7 @@
       margin: 0;
       place-items: center;
       padding: 24px;
-      color: #aab1c3;
+      color: #adb5bd;
       text-align: center;
     }
 
@@ -132,7 +169,7 @@
     #lyrics:empty { display: none; }
 
     .lyric-line:focus-within {
-      outline: 2px solid #9c87ff;
+      outline: 2px solid #1ed760;
       outline-offset: 1px;
     }
 
@@ -145,7 +182,11 @@
       border-radius: 6px;
     }
 
-    .lyric-line.active { background: #c9bcfd; color: #212529; }
+    .lyric-line.active { background: #1db954; color: #212529; }
+
+    .lyric-line.too-long {
+      box-shadow: inset 3px 0 0 #ffc107;
+    }
 
     .line-text {
       flex: 1;
@@ -169,37 +210,74 @@
     }
 
     .line-button.delete-line {
-      border-color: #8f021c;
-      color: #ee0707;
+      border-color: #dc3545;
+      color: #ff6b6b;
       font-weight: bold;
     }
 
     button {
       min-height: 40px;
       padding: 9px 14px;
-      border: 1px solid #48536a;
+      border: 1px solid #495057;
       border-radius: 7px;
-      color: #eef1f8;
-      background: #292f3e;
+      color: #f8f9fa;
+      background: #343a40;
       font: inherit;
       cursor: pointer;
     }
 
-    button:hover { background: #353d50; }
-    button.primary { border-color: #9c87ff; background: #715bd0; font-weight: 700; }
-    button.primary:hover { background: #826ce2; }
+    button:hover { background: #495057; }
+    button.primary { border-color: #1db954; background: #1db954; color: #212529; font-weight: 700; }
+    button.primary:hover { border-color: #1ed760; background: #1ed760; }
     button:focus-visible, input:focus-visible, select:focus-visible, .line-text:focus-visible {
-      outline: 2px solid #c9bcff;
+      outline: 2px solid #1ed760;
       outline-offset: 2px;
     }
 
     .save-name { flex: 1 1 220px; }
     .actions { display: grid; gap: 12px; margin-top: 14px; }
     .edit-actions, .save-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-    #message { min-height: 1.5em; margin: 12px 0 0; color: #c9bcff; }
+    #message { min-height: 1.5em; margin: 12px 0 0; color: #1ed760; }
     #message:empty { display: none; }
-    #message.error { color: #ff9a9a; }
+    #message.error { color: #ff8787; }
     .hint { margin-bottom: 0; font-size: .92rem; }
+    .app-footer {
+      flex: 0 0 auto;
+      color: #868e96;
+      font-size: .82rem;
+      text-align: center;
+    }
+    .app-footer a { color: #1ed760; }
+    .app-footer a:hover { color: #1db954; }
+
+    .confirm-modal[hidden] { display: none; }
+    .confirm-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgb(0 0 0 / 68%);
+    }
+
+    .confirm-card {
+      width: min(440px, 100%);
+      padding: 22px;
+      border: 1px solid #495057;
+      border-radius: 12px;
+      background: #212529;
+      box-shadow: 0 18px 50px rgb(0 0 0 / 45%);
+    }
+
+    .confirm-card h2 { margin: 0 0 10px; font-size: 1.15rem; }
+    .confirm-card p { margin: 0; color: #dee2e6; }
+    .confirm-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+    }
 
     @media (max-width: 600px) {
       body { padding: 8px 10px; gap: 8px; }
@@ -210,7 +288,8 @@
       .language-picker label { display: none; }
       .file-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
       .file-picker { min-width: 0; }
-      input[type="file"] { min-width: 0; padding: 7px 5px; font-size: .78rem; }
+      .file-button { min-width: 0; padding: 7px 10px; font-size: .88rem; }
+      .file-name { max-width: 58%; }
       .panel { padding: 10px; }
       audio { margin: 8px 0 6px; }
       .status-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
@@ -288,11 +367,19 @@
     <div class="file-row">
       <div class="file-picker">
         <label for="audioFile" data-i18n="audioLabel">Música</label>
-        <input id="audioFile" type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.flac,.aac">
+        <input id="audioFile" class="file-input" type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.flac,.aac">
+        <button id="audioPicker" class="file-button primary" type="button" data-file-target="audioFile">
+          <span data-i18n="fileChooseAudio">Escolher música</span>
+          <span id="audioFileName" class="file-name">Nenhum arquivo escolhido</span>
+        </button>
       </div>
       <div class="file-picker">
         <label for="lyricsFile"><span class="full-label" data-i18n="lyricsFileLabel">Letra (.txt ou .lrc)</span><span class="compact-label" data-i18n="lyricsFileLabelCompact">Letra</span></label>
-        <input id="lyricsFile" type="file" accept=".txt,.lrc,text/plain">
+        <input id="lyricsFile" class="file-input" type="file" accept=".txt,.lrc,text/plain">
+        <button id="lyricsPicker" class="file-button primary" type="button" data-file-target="lyricsFile">
+          <span data-i18n="fileChooseLyrics">Escolher letra</span>
+          <span id="lyricsFileName" class="file-name">Nenhum arquivo escolhido</span>
+        </button>
       </div>
     </div>
 
@@ -328,6 +415,22 @@
     <p id="message" role="status" aria-live="polite"></p>
     <p class="hint" data-i18n="hint">O timer registra o tempo atual sem pausar a música e seleciona a linha seguinte. O botão de reprodução de cada linha volta à sua marcação. Pressione Enter no texto para dividir a linha ou Backspace no início para juntá-la à anterior. A seta para baixo marca a linha selecionada.</p>
   </section>
+
+  <footer class="app-footer">
+    <span data-i18n="copyright">© 2026</span>
+    <a href="https://github.com/osredgar/LRC-Editor-v2" target="_blank" rel="noopener noreferrer">osredgar</a>
+  </footer>
+
+  <div id="confirmModal" class="confirm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+    <div class="confirm-card">
+      <h2 id="confirmTitle"></h2>
+      <p id="confirmMessage"></p>
+      <div class="confirm-actions">
+        <button id="confirmCancel" type="button"></button>
+        <button id="confirmContinue" class="primary" type="button"></button>
+      </div>
+    </div>
+  </div>
 
   <script>
     const translations = {
@@ -368,6 +471,8 @@
         hint: "O timer registra o tempo atual sem pausar a música e seleciona a linha seguinte. O botão de reprodução de cada linha volta à sua marcação. Pressione Enter no texto para dividir a linha ou Backspace no início para juntá-la à anterior. A seta para baixo marca a linha selecionada.",
         playLine: "Reproduzir a partir da marcação da linha {index}",
         timerLine: "Marcar o tempo da linha {index}",
+        splitLine: "Dividir linha {index} na vírgula",
+        splitLineNoComma: "A linha selecionada não contém uma vírgula para dividir.",
         deleteLine: "Excluir a linha {index}",
         needLyrics: "Carregue ou digite a letra antes de marcar uma linha.",
         emptyLine: "A linha selecionada está vazia.",
@@ -440,6 +545,8 @@
         hint: "The timer records the current time without pausing playback and selects the next line. Each line's play button returns to its timestamp. Press Enter in the text to split a line, or Backspace at the beginning to join it to the previous line. Down Arrow marks the selected line.",
         playLine: "Play from line {index} timestamp",
         timerLine: "Mark timestamp for line {index}",
+        splitLine: "Split line {index} at the comma",
+        splitLineNoComma: "The selected line does not contain a comma to split.",
         deleteLine: "Delete line {index}",
         needLyrics: "Load or enter lyrics before marking a line.",
         emptyLine: "The selected line is empty.",
@@ -477,9 +584,30 @@
       }
     };
 
+    translations["pt-BR"].noPreviousLine = "Nao existe uma linha anterior para reproduzir.";
+    translations.en.noPreviousLine = "There is no previous line to play.";
+    translations["pt-BR"].confirmTitle = "Confirmar ação";
+    translations["pt-BR"].confirmContinue = "Continuar";
+    translations["pt-BR"].confirmCancel = "Cancelar";
+    translations.en.confirmTitle = "Confirm action";
+    translations.en.confirmContinue = "Continue";
+    translations.en.confirmCancel = "Cancel";
+    translations["pt-BR"].lineTooLong = "Linha longa: {count} caracteres (recomendado: {limit}).";
+    translations.en.lineTooLong = "Long line: {count} characters (recommended: {limit}).";
+    translations["pt-BR"].fileChooseAudio = "Escolher mÃºsica";
+    translations["pt-BR"].fileChooseLyrics = "Escolher letra";
+    translations["pt-BR"].noFileChosen = "Nenhum arquivo escolhido";
+    translations["pt-BR"].copyright = "© 2026";
+    translations.en.fileChooseAudio = "Choose song";
+    translations.en.fileChooseLyrics = "Choose lyrics";
+    translations.en.noFileChosen = "No file chosen";
+    translations.en.copyright = "© 2026";
+
     const audio = document.getElementById("audio");
     const audioFile = document.getElementById("audioFile");
     const lyricsFile = document.getElementById("lyricsFile");
+    const audioFileName = document.getElementById("audioFileName");
+    const lyricsFileName = document.getElementById("lyricsFileName");
     const editor = document.getElementById("lyrics");
     const emptyState = document.getElementById("emptyState");
     const clock = document.getElementById("clock");
@@ -489,8 +617,14 @@
     const saveIndicator = document.getElementById("saveIndicator");
     const languageSelect = document.getElementById("languageSelect");
     const undoButton = document.getElementById("undoButton");
+    const confirmModal = document.getElementById("confirmModal");
+    const confirmTitle = document.getElementById("confirmTitle");
+    const confirmMessage = document.getElementById("confirmMessage");
+    const confirmCancel = document.getElementById("confirmCancel");
+    const confirmContinue = document.getElementById("confirmContinue");
     const timestampPrefix = /^(?:\[\d+:\d{2}(?:\.\d{1,3})?\])+\s*/;
     const timestampAtStart = /^\[(\d+):(\d{2})(?:\.(\d{1,3}))?\]/;
+    const recommendedLineLength = 40;
     const recoveryKey = "lrc-editor-unsaved-draft";
     const languageKey = "lrc-editor-language";
     let audioUrl = null;
@@ -498,6 +632,8 @@
     let hasUnsavedChanges = false;
     let undoSnapshot = null;
     let currentLanguage = "pt-BR";
+    let confirmResolver = null;
+    let confirmPreviousFocus = null;
 
     function getLineRows() {
       return [...editor.querySelectorAll(".lyric-line")];
@@ -513,18 +649,70 @@
       );
     }
 
+    function closeConfirm(result) {
+      if (!confirmResolver) return;
+      const resolve = confirmResolver;
+      confirmResolver = null;
+      confirmModal.hidden = true;
+      confirmPreviousFocus?.focus();
+      confirmPreviousFocus = null;
+      resolve(result);
+    }
+
+    function showConfirm(messageText) {
+      if (confirmResolver) closeConfirm(false);
+      confirmTitle.textContent = t("confirmTitle");
+      confirmMessage.textContent = messageText;
+      confirmCancel.textContent = t("confirmCancel");
+      confirmContinue.textContent = t("confirmContinue");
+      confirmPreviousFocus = document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+      confirmModal.hidden = false;
+      confirmContinue.focus();
+      return new Promise((resolve) => {
+        confirmResolver = resolve;
+      });
+    }
+
+    confirmCancel.addEventListener("click", () => closeConfirm(false));
+    confirmContinue.addEventListener("click", () => closeConfirm(true));
+    confirmModal.addEventListener("click", (event) => {
+      if (event.target === confirmModal) closeConfirm(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (!confirmResolver) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeConfirm(false);
+      }
+    });
+
     function updateLineAccessibility() {
       getLineRows().forEach((row, index) => {
         const lineNumber = index + 1;
         const text = row.querySelector(".line-text");
         const playButton = row.querySelector('[data-action="play"]');
         const timerButton = row.querySelector('[data-action="timer"]');
+        const splitButton = row.querySelector('[data-action="split"]');
         const deleteButton = row.querySelector('[data-action="delete"]');
+        const lineContent = text.textContent.replace(timestampPrefix, "").trim();
+        const characterCount = Array.from(lineContent).length;
+        const isTooLong = characterCount > recommendedLineLength;
         text.setAttribute("aria-label", t("lineTextLabel", { index: lineNumber }));
+        row.classList.toggle("too-long", isTooLong);
+        row.title = isTooLong
+          ? t("lineTooLong", { count: characterCount, limit: recommendedLineLength })
+          : "";
+        if (isTooLong) {
+          text.setAttribute("aria-label", `${t("lineTextLabel", { index: lineNumber })}. ${row.title}`);
+        }
         playButton.title = t("playLine", { index: lineNumber });
         playButton.setAttribute("aria-label", playButton.title);
         timerButton.title = t("timerLine", { index: lineNumber });
         timerButton.setAttribute("aria-label", timerButton.title);
+        splitButton.title = t("splitLine", { index: lineNumber });
+        splitButton.setAttribute("aria-label", splitButton.title);
         deleteButton.title = t("deleteLine", { index: lineNumber });
         deleteButton.setAttribute("aria-label", deleteButton.title);
       });
@@ -554,6 +742,8 @@
       document.querySelectorAll("[data-i18n-compact]").forEach((element) => {
         element.dataset.compactLabel = t(element.dataset.i18nCompact);
       });
+      if (!audioFile.files.length) audioFileName.textContent = t("noFileChosen");
+      if (!lyricsFile.files.length) lyricsFileName.textContent = t("noFileChosen");
       languageSelect.value = language;
       updateSaveIndicator();
       updateLineAccessibility();
@@ -595,10 +785,10 @@
 
     function allowReplacingUnsavedWork(fileType) {
       const prompt = fileType === "lyrics" ? "replaceLyricsPrompt" : "replaceAudioPrompt";
-      return !hasUnsavedChanges || window.confirm(t(prompt));
+      return !hasUnsavedChanges ? Promise.resolve(true) : showConfirm(t(prompt));
     }
 
-    function restoreRecoveryDraft() {
+    async function restoreRecoveryDraft() {
       let serialized;
       try {
         serialized = localStorage.getItem(recoveryKey);
@@ -619,7 +809,7 @@
         return;
       }
 
-      if (window.confirm(t("recoverPrompt"))) {
+      if (await showConfirm(t("recoverPrompt"))) {
         renderLines(draft.lines);
         saveName.value = typeof draft.saveName === "string" ? draft.saveName : "letra.lrc";
         hasUnsavedChanges = true;
@@ -721,6 +911,36 @@
       showMessage(t("notesInserted"));
     }
 
+    function splitLine(index) {
+      const lines = getLines();
+      const line = lines[index] ?? "";
+      const timestamp = line.match(timestampPrefix)?.[0] ?? "";
+      const lyric = line.slice(timestamp.length);
+      const commaIndex = lyric.indexOf(",");
+
+      if (commaIndex < 0) {
+        showMessage(t("splitLineNoComma"), true);
+        return;
+      }
+
+      const before = `${timestamp}${lyric.slice(0, commaIndex).trimEnd()}`;
+      const after = lyric.slice(commaIndex + 1).trimStart();
+      if (!after) {
+        showMessage(t("splitLineNoComma"), true);
+        return;
+      }
+
+      setUndoSnapshot();
+      renderLines([
+        ...lines.slice(0, index),
+        before,
+        after,
+        ...lines.slice(index + 1)
+      ], index + 1);
+      markDirty();
+      setActiveLine(index + 1, true);
+    }
+
     function renderLines(lines, selectedIndex = 0) {
       editor.replaceChildren();
       emptyState.hidden = lines.length > 0;
@@ -747,13 +967,19 @@
         timerButton.dataset.action = "timer";
         timerButton.textContent = "⏱";
 
+        const splitButton = document.createElement("button");
+        splitButton.className = "line-button";
+        splitButton.type = "button";
+        splitButton.dataset.action = "split";
+        splitButton.textContent = "\u21b5";
+
         const deleteButton = document.createElement("button");
         deleteButton.className = "line-button delete-line";
         deleteButton.type = "button";
         deleteButton.dataset.action = "delete";
         deleteButton.textContent = "✕";
 
-        row.append(text, playButton, timerButton, deleteButton);
+        row.append(text, playButton, timerButton, splitButton, deleteButton);
         editor.append(row);
       });
       updateLineAccessibility();
@@ -810,14 +1036,13 @@
 
       const lineText = rows[index].querySelector(".line-text");
       const line = lineText.textContent;
-      if (!line.trim()) {
-        showMessage(t("emptyLine"), true);
-        return;
-      }
+      const lyric = line.replace(timestampPrefix, "");
+      const lyricToMark = lyric.trim() ? lyric : "\u266a\u266b";
 
       setUndoSnapshot();
       const timestamp = makeTimestamp(audio.currentTime);
-      lineText.textContent = `${timestamp}${line.replace(timestampPrefix, "")}`;
+      lineText.textContent = `${timestamp}${lyricToMark}`;
+      updateLineAccessibility();
       markDirty();
       setActiveLine(Math.min(index + 1, rows.length - 1), true);
       showMessage(index < rows.length - 1
@@ -825,7 +1050,7 @@
         : t("timestampRegisteredLast", { timestamp }));
     }
 
-    async function playLine(index) {
+    async function playLine(index, selectLine = true) {
       if (!audio.src) {
         showMessage(t("needAudio"), true);
         return;
@@ -840,7 +1065,7 @@
 
       const milliseconds = Number((match[3] ?? "").padEnd(3, "0"));
       audio.currentTime = Number(match[1]) * 60 + Number(match[2]) + milliseconds / 1000;
-      setActiveLine(index);
+      if (selectLine) setActiveLine(index);
       try {
         await audio.play();
         showMessage(t("playbackStarted", { time: formatClock(audio.currentTime) }));
@@ -851,12 +1076,40 @@
 
     languageSelect.addEventListener("change", () => setLanguage(languageSelect.value));
 
+    document.querySelectorAll("[data-file-target]").forEach((picker) => {
+      picker.addEventListener("click", () => {
+        document.getElementById(picker.dataset.fileTarget).click();
+      });
+    });
+
     audioFile.addEventListener("click", (event) => {
-      if (!allowReplacingUnsavedWork("audio")) event.preventDefault();
+      if (audioFile.dataset.confirmed === "true") {
+        delete audioFile.dataset.confirmed;
+        return;
+      }
+      if (!hasUnsavedChanges) return;
+      event.preventDefault();
+      allowReplacingUnsavedWork("audio").then((allowed) => {
+        if (allowed) {
+          audioFile.dataset.confirmed = "true";
+          audioFile.click();
+        }
+      });
     });
 
     lyricsFile.addEventListener("click", (event) => {
-      if (!allowReplacingUnsavedWork("lyrics")) event.preventDefault();
+      if (lyricsFile.dataset.confirmed === "true") {
+        delete lyricsFile.dataset.confirmed;
+        return;
+      }
+      if (!hasUnsavedChanges) return;
+      event.preventDefault();
+      allowReplacingUnsavedWork("lyrics").then((allowed) => {
+        if (allowed) {
+          lyricsFile.dataset.confirmed = "true";
+          lyricsFile.click();
+        }
+      });
     });
 
     audioFile.addEventListener("change", () => {
@@ -866,6 +1119,7 @@
       audioUrl = URL.createObjectURL(file);
       audio.src = audioUrl;
       audio.load();
+      audioFileName.textContent = file.name;
       trackName.textContent = file.name;
       showMessage(t("trackLoaded", { name: file.name }));
     });
@@ -873,6 +1127,7 @@
     lyricsFile.addEventListener("change", async () => {
       const file = lyricsFile.files[0];
       if (!file) return;
+      lyricsFileName.textContent = file.name;
       try {
         const content = await file.text();
         renderLines(content ? content.split(/\r\n|\r|\n/) : []);
@@ -904,6 +1159,7 @@
       const action = event.target.closest("button")?.dataset.action;
       if (action === "timer") markLine(index);
       if (action === "play") playLine(index);
+      if (action === "split") splitLine(index);
       if (action === "delete") deleteLine(index);
     });
 
@@ -921,6 +1177,7 @@
       }
       setActiveLine(index);
       clearUndoSnapshot();
+      updateLineAccessibility();
       markDirty();
     });
 
@@ -1059,10 +1316,22 @@
     });
 
     document.addEventListener("keydown", (event) => {
-      if (event.code !== "ArrowDown" || !(event.target instanceof HTMLElement)
-        || !event.target.matches(".line-text")) return;
-      event.preventDefault();
-      markLine(activeLine);
+      if (!(event.target instanceof HTMLElement) || !event.target.matches(".line-text")) return;
+
+      if (event.code === "ArrowDown") {
+        event.preventDefault();
+        markLine(activeLine);
+        return;
+      }
+
+      if (event.code === "ArrowUp") {
+        event.preventDefault();
+        if (activeLine === 0) {
+          showMessage(t("noPreviousLine"), true);
+          return;
+        }
+        void playLine(activeLine - 1, false);
+      }
     });
 
     try {
